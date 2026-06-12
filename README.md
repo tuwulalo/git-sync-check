@@ -1,8 +1,14 @@
 # git-sync-check
 
-A [Claude Code](https://claude.com/claude-code) skill + hook that keeps the
-model honest about the **current** state of a shared git working tree before
-it touches anything.
+An [Agent Skill](https://agentskills.io) + harness-agnostic pre-flight
+scripts that keep an AI agent (or you) honest about the **current** state of
+a shared git working tree before anything gets touched.
+
+Works anywhere the open `SKILL.md` format is supported — Claude Code,
+Claude.ai / Claude Desktop, the Claude Agent SDK, Cowork, and other agent
+runtimes that have adopted the standard. The bundled scripts have zero
+agent dependencies: they're plain bash / PowerShell and run equally well
+from a harness hook, a git alias, or a CI step.
 
 ## The problem
 
@@ -23,23 +29,35 @@ Two layers that work together:
 | Layer | What it does | Guarantee |
 |---|---|---|
 | **Skill** (`SKILL.md`) | Teaches the model the pre-flight routine: fetch → status → ahead/behind, a decision matrix, and how to classify foreign uncommitted files | Model-triggered (reliable in practice — the description is tuned for it) |
-| **Hook** (`scripts/preflight.*`) | A `UserPromptSubmit` hook that injects a compact `[git-sync]` status block into context before **every** prompt | Hard guarantee, runs at the harness level |
+| **Scripts** (`scripts/preflight.*`) | Print a compact `[git-sync]` status block — wire them up as a before-each-turn hook, a git alias, or a CI check | Hard guarantee, runs outside the model |
 
-The skill knows about the hook: when a fresh `[git-sync]` block is already
-in context, the model skips re-running the commands and acts on the snapshot
-directly.
+The skill knows about the scripts: when a fresh `[git-sync]` block is
+already in context, the model skips re-running the commands and acts on the
+snapshot directly.
 
 ## Install the skill
+
+**Claude Code** — clone into the skills directory, picked up automatically:
 
 ```bash
 git clone https://github.com/tuwulalo/git-sync-check ~/.claude/skills/git-sync-check
 ```
 
-That's it — Claude Code picks up `~/.claude/skills/` automatically.
+**Claude.ai / Claude Desktop** — zip this folder and upload it under
+Settings → Capabilities → Skills.
 
-## Install the hook (optional, recommended for shared trees)
+**Claude Agent SDK** — drop the folder into the directory you pass as your
+skills source.
 
-Add to your project's `.claude/settings.json`:
+**Other runtimes** — anything that reads the `SKILL.md` format: copy the
+folder to wherever your tool discovers skills. The file is self-contained;
+`scripts/` and `evals/` are optional extras.
+
+## Wire up the scripts (optional, recommended for shared trees)
+
+The guarantee layer. Pick whichever fits your setup:
+
+**Claude Code hook** — add to your project's `.claude/settings.json`:
 
 **macOS / Linux:**
 
@@ -82,6 +100,21 @@ Add to your project's `.claude/settings.json`:
   }
 }
 ```
+
+**Git alias** — for humans, or agents without hook support:
+
+```bash
+git config --global alias.preflight '!bash ~/.claude/skills/git-sync-check/scripts/preflight.sh'
+git preflight
+```
+
+**Other agent harnesses** — run `scripts/preflight.sh` (or `.ps1`) before
+each turn however your tool allows (a rules file that mandates running it
+first, a wrapper script around the agent, a tmux watcher) and make sure its
+stdout lands in the model's context.
+
+**CI** — call it at the start of a job to fail fast on conflict markers or
+unexpected divergence.
 
 Both scripts default to the current working directory (the project the
 session runs in) and accept an explicit repo path as the first argument.

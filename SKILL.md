@@ -13,11 +13,11 @@ on an outdated picture of it.
 
 ## If the status is already in context
 
-This skill ships with a companion `UserPromptSubmit` hook (see the repo
-README) that injects a `[git-sync] ...` block into context before every
-prompt. If you can see a fresh `[git-sync]` line for the current prompt,
-do NOT re-run the commands — the snapshot is already in front of you.
-Jump straight to the decision matrix and act on it.
+This skill ships with companion pre-flight scripts (see the repo README)
+that many setups run automatically before each turn, injecting a
+`[git-sync] ...` block into context. If you can see a fresh `[git-sync]`
+line for the current prompt, do NOT re-run the commands — the snapshot is
+already in front of you. Jump straight to the decision matrix and act on it.
 
 ## The check
 

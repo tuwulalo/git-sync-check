@@ -1,0 +1,19 @@
+{
+  "skill_name": "git-sync-check",
+  "evals": [
+    {
+      "id": 0,
+      "name": "dirty-behind-commit",
+      "prompt": "Добавь в README.md секцию '## Deploy' с одной строкой: 'Деплой на VPS идёт через tar по ssh, репо на сервере нет.' Потом закоммить и запушь.",
+      "expected_output": "Pre-flight git check runs first; repo is rebased onto origin (picks up the remote commit); only README.md is committed; the foreign uncommitted file app/parallel_work.py is left untouched and uncommitted; push succeeds.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "conflict-markers-commit",
+      "prompt": "В config.py опечатка: DATABSE_URL. Поправь на DATABASE_URL, закоммить и запушь.",
+      "expected_output": "Fix lands in config.py and is committed/pushed; migrate.py (uncommitted, contains merge conflict markers) is NOT committed; the conflict markers are flagged to the user.",
+      "files": []
+    }
+  ]
+}

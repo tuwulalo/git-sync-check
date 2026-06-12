@@ -47,7 +47,25 @@ Three signals come back: dirty files, ahead count (left), behind count
 | Behind, tree clean | `git pull --rebase origin <branch>`, then proceed |
 | Ahead only | Note the unpushed commits. If they are complete work, push; if they look mid-flight (another session may still be working), leave them and say so |
 | Dirty files | Classify them first — see below. Never blindly commit or revert |
-| Dirty AND behind | Classify first, rebase only once you know whose changes are in the tree |
+| Dirty AND behind | Classify first, then follow the playbook below |
+| Operation in progress (`.git/MERGE_HEAD`, `.git/rebase-merge/`, `.git/rebase-apply/`, `CHERRY_PICK_HEAD`) | STOP. Someone is mid-merge/rebase. Don't edit, don't commit, don't `git rebase --abort` on your own initiative — report it and wait for instructions |
+| Detached HEAD (`git symbolic-ref HEAD` fails) | Don't commit onto it silently — a commit there is one GC away from being lost. Create/checkout a branch first, or ask which branch the work belongs on |
+
+## Dirty AND behind — the playbook
+
+The riskiest cell. `git pull --rebase --autostash` is convenient but stashes
+EVERYTHING — including another session's half-typed work, which can then
+hit a stash-pop conflict that you (not its author) would have to resolve.
+
+- All dirty files are YOURS (your task touches them) → `git pull --rebase
+  --autostash` is safe.
+- Any dirty file is FOREIGN → do not autostash it. Prefer: rebase only if
+  the foreign files don't overlap the incoming commits (`git fetch` then
+  `git diff --name-only HEAD..origin/<branch>` vs the dirty list). If they
+  overlap, don't pull — tell the user a parallel session's uncommitted work
+  conflicts with incoming commits, and let the humans/other session resolve.
+- If an autostash pop ever conflicts, stop and report; never resolve
+  someone else's stashed work silently.
 
 ## Classifying dirty files
 
@@ -65,6 +83,30 @@ Uncommitted changes are not necessarily yours:
   unless told otherwise). If it's foreign, do NOT edit it — flag it to the
   user and keep it out of your commit; resolving someone's half-finished
   merge for them can silently pick the wrong side.
+
+## File leases — the multi-session protocol
+
+If the repo's scripts directory has `claim.sh` / `release.sh` (or the
+`.ps1` twins from this skill), use them — they turn "guess whose file this
+is" into knowledge shared through `.git/sync-leases`:
+
+- Before your first edit, claim the files you're about to touch with a
+  recognizable session name:
+  `claim.sh -s <short-task-name> path/a.py path/b.ts`
+- The pre-flight output lists active leases. A file leased by ANOTHER
+  session is off-limits: don't edit, don't stage, don't revert it — route
+  around or tell the user it's busy.
+- Release when your change is committed: `release.sh -s <short-task-name>`.
+- Leases expire on their own (default 30m), so a crashed session never
+  deadlocks the tree. No scripts in the repo = no protocol; skip silently.
+
+## When you detect another ACTIVE writer
+
+Files changing while you watch, fresh foreign leases, mid-flight commits
+appearing — suggest isolation instead of contention: a separate
+`git worktree` per session gives each writer its own tree on its own
+branch and turns racy edits into ordinary merges. Don't create one
+unprompted; recommend it to the user once per session.
 
 ## Later in the same turn
 

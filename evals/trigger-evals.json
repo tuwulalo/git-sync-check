@@ -1,0 +1,22 @@
+[
+  {"query": "поправь опечатку в backend/app/config.py — DATABSE_URL вместо DATABASE_URL, закоммить и запушь", "should_trigger": true},
+  {"query": "add a /healthz endpoint to src/server.ts and commit it, my coworker might also be editing that area today", "should_trigger": true},
+  {"query": "гитсинк", "should_trigger": true},
+  {"query": "deploy the current state of the repo to staging with ./deploy.sh", "should_trigger": true},
+  {"query": "ok so i have two claude sessions running on this same repo, can you add retry logic to lib/http.py without stepping on the other one", "should_trigger": true},
+  {"query": "rebase my branch onto main and push, there were some changes upstream i think", "should_trigger": true},
+  {"query": "клиент жалуется на 500 при сабмите — найди причину в api/submissions.py и зафикси", "should_trigger": true},
+  {"query": "commit everything thats changed and push it up", "should_trigger": true},
+  {"query": "review the last 3 commits on main and tell me if anything looks risky", "should_trigger": false},
+  {"query": "explain how git rebase works vs merge, when should i use which?", "should_trigger": false},
+  {"query": "напиши скрипт на python который парсит csv и считает сумму по колонке amount", "should_trigger": false},
+  {"query": "whats the difference between git fetch and git pull", "should_trigger": false},
+  {"query": "clone https://github.com/fastapi/fastapi and show me how their dependency injection works", "should_trigger": false},
+  {"query": "generate a .gitignore for a python + node monorepo", "should_trigger": false},
+  {"query": "у меня есть json с юзерами, преобразуй его в таблицу markdown", "should_trigger": false},
+  {"query": "set up a github action that runs pytest on every PR", "should_trigger": false},
+  {"query": "почему git показывает detached HEAD когда я делаю checkout по хэшу? объясни", "should_trigger": false},
+  {"query": "напиши коммит-месседж для этих изменений но ничего не коммить, просто текст", "should_trigger": false},
+  {"query": "add dark mode to the settings page, then commit and open a PR", "should_trigger": true},
+  {"query": "the build is broken after someone pushed to main an hour ago, fix whatever they broke in utils/date.ts and push", "should_trigger": true}
+]

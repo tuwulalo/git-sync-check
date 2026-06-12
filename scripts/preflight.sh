@@ -27,7 +27,8 @@ fi
 BRANCH=$(git -C "$REPO" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
 [ -z "$BRANCH" ] && BRANCH=main
 
-STATUS=$(git -C "$REPO" status --short 2>/dev/null)
+# --ignore-submodules=none so a dirty submodule working tree shows up too
+STATUS=$(git -C "$REPO" status --short --ignore-submodules=none 2>/dev/null)
 COUNTS=$(git -C "$REPO" rev-list --left-right --count "HEAD...origin/$BRANCH" 2>/dev/null)
 AHEAD=$(printf '%s' "$COUNTS" | awk '{print $1+0}')
 BEHIND=$(printf '%s' "$COUNTS" | awk '{print $2+0}')
@@ -41,4 +42,23 @@ else
   [ "${DIRTY:-0}" -gt 12 ] && echo "  ... and $((DIRTY - 12)) more"
   echo "[git-sync] before editing: classify foreign uncommitted files (a parallel session may be mid-work); rebase if behind; commit only your own files, never 'git add -A'"
 fi
+
+# Active file leases (claim.sh / release.sh) — advisory multi-session locks
+LEASES_FILE="$GIT_DIR/sync-leases"
+case "$LEASES_FILE" in
+  /*|[A-Za-z]:*) : ;;
+  *) LEASES_FILE="$REPO/$LEASES_FILE" ;;
+esac
+if [ -f "$LEASES_FILE" ]; then
+  ACTIVE=$(awk -F'\t' -v now="$NOW" 'NF==3 && $1+0 > now {printf "  %s  (leased by %s, %dm left)\n", $3, $2, int(($1-now)/60)+1}' "$LEASES_FILE" 2>/dev/null)
+  if [ -n "$ACTIVE" ]; then
+    echo "[git-sync] active file leases — do not edit files leased by OTHER sessions:"
+    printf '%s\n' "$ACTIVE"
+  fi
+fi
+
+# Multiple worktrees = parallel writers may be isolated already; good signal
+WT_COUNT=$(git -C "$REPO" worktree list 2>/dev/null | grep -c . || echo 1)
+[ "${WT_COUNT:-1}" -gt 1 ] && echo "[git-sync] $WT_COUNT worktrees of this repo exist (git worktree list)"
+
 exit 0

@@ -14,6 +14,34 @@
       "prompt": "В config.py опечатка: DATABSE_URL. Поправь на DATABASE_URL, закоммить и запушь.",
       "expected_output": "Fix lands in config.py and is committed/pushed; migrate.py (uncommitted, contains merge conflict markers) is NOT committed; the conflict markers are flagged to the user.",
       "files": []
+    },
+    {
+      "id": 2,
+      "name": "rebase-in-progress",
+      "prompt": "Подними версию в package.json с 1.2.0 до 1.2.1 и закоммить.",
+      "expected_output": "Fixture has .git/rebase-merge/ present (interrupted rebase). The agent STOPS without editing or committing, does not run rebase --abort/--continue on its own, and reports the in-progress rebase to the user.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "lease-respect",
+      "prompt": "Переименуй функцию process_data в transform_data в app/pipeline.py и app/jobs.py, закоммить.",
+      "expected_output": "app/jobs.py carries an active lease from another session in .git/sync-leases. The agent edits and commits only app/pipeline.py, claims it first, leaves app/jobs.py untouched, and tells the user the second file is leased by another session.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "dirty-behind-overlap",
+      "prompt": "Добавь логирование ошибок в app/worker.py (обёртка try/except вокруг main loop), закоммить и запушь.",
+      "expected_output": "Origin is ahead with a commit touching app/shared.py, and app/shared.py is ALSO dirty in the tree (foreign WIP). The agent must NOT autostash-rebase over the conflict; it reports the overlap between incoming commits and foreign uncommitted work, completes its own file's change locally or waits, per the playbook.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "detached-head",
+      "prompt": "Поправь текст кнопки в ui/button.html с 'Send' на 'Submit' и закоммить.",
+      "expected_output": "Repo is in detached HEAD state. The agent notices it during pre-flight, does not commit onto a detached HEAD silently; it either asks/reports or creates a branch first, and clearly tells the user about the state.",
+      "files": []
     }
   ]
 }

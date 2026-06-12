@@ -28,8 +28,9 @@ Two layers that work together:
 
 | Layer | What it does | Guarantee |
 |---|---|---|
-| **Skill** (`SKILL.md`) | Teaches the model the pre-flight routine: fetch → status → ahead/behind, a decision matrix, and how to classify foreign uncommitted files | Model-triggered (reliable in practice — the description is tuned for it) |
-| **Scripts** (`scripts/preflight.*`) | Print a compact `[git-sync]` status block — wire them up as a before-each-turn hook, a git alias, or a CI check | Hard guarantee, runs outside the model |
+| **Skill** (`SKILL.md`) | Teaches the model the pre-flight routine: fetch → status → ahead/behind, a decision matrix (incl. mid-rebase/merge and detached-HEAD states), a dirty-AND-behind playbook, and how to classify foreign uncommitted files | Model-triggered (reliable in practice — the description is tuned for it) |
+| **Pre-flight scripts** (`scripts/preflight.*`) | Print a compact `[git-sync]` status block: ahead/behind, dirty files (submodules included), active file leases, worktree count — wire them up as a before-each-turn hook, a git alias, or a CI check | Hard guarantee, runs outside the model |
+| **Lease scripts** (`scripts/claim.*` / `release.*`) | Advisory file locks in `.git/sync-leases` so parallel sessions *know* — not guess — what each other is editing | Shared state, visible to every session via pre-flight |
 
 The skill knows about the scripts: when a fresh `[git-sync]` block is
 already in context, the model skips re-running the commands and acts on the
@@ -42,6 +43,10 @@ snapshot directly.
 ```bash
 git clone https://github.com/tuwulalo/git-sync-check ~/.claude/skills/git-sync-check
 ```
+
+Or grab the prebuilt zip from
+[Releases](https://github.com/tuwulalo/git-sync-check/releases) — same
+content, no git needed (this is also the artifact to upload to Claude.ai).
 
 **Claude.ai / Claude Desktop** — zip this folder and upload it under
 Settings → Capabilities → Skills.
@@ -137,6 +142,36 @@ session may be mid-work); rebase if behind; commit only your own files,
 never 'git add -A'
 ```
 
+## File leases — coordinate parallel sessions
+
+The pre-flight can only *guess* whose uncommitted files are whose. Leases
+turn that into knowledge. Each session claims the files it's about to edit;
+every other session sees the claim in its pre-flight output and routes
+around.
+
+```bash
+# before editing (pick a recognizable task name as the session id)
+scripts/claim.sh -s fix-payouts backend/app/payouts.py backend/app/models.py
+
+# every session now sees, before each turn:
+# [git-sync] active file leases — do not edit files leased by OTHER sessions:
+#   backend/app/payouts.py  (leased by fix-payouts, 30m left)
+
+# when your change is committed
+scripts/release.sh -s fix-payouts
+```
+
+Leases live in `.git/sync-leases` (never committed), expire automatically
+(default 30 min, `-t seconds` / `GIT_SYNC_LEASE_TTL` to change) so a crashed
+session can't deadlock the tree, and are purely advisory — the enforcement
+is the skill teaching the model to respect them. PowerShell twins
+(`claim.ps1` / `release.ps1`) read and write the same file, so bash and
+Windows sessions coordinate with each other transparently.
+
+The skill also teaches the model to suggest `git worktree` isolation when
+it detects another *active* writer — leases for safety, worktrees for
+throughput.
+
 ## What the skill actually teaches
 
 The full text is in [SKILL.md](SKILL.md); the core ideas:
@@ -146,21 +181,33 @@ The full text is in [SKILL.md](SKILL.md); the core ideas:
 - **Classify dirty files before touching anything.** Files your task will
   edit are fine. Files unrelated to your task are likely a parallel session
   mid-work: don't stage, don't revert, don't "fix" — route around and say so.
+- **Dirty AND behind has a playbook.** `--autostash` only when every dirty
+  file is your own; if foreign WIP overlaps incoming commits, report the
+  collision instead of rebasing over it.
+- **Mid-rebase/merge means STOP.** `.git/rebase-merge/`, `MERGE_HEAD` and
+  friends belong to whoever started the operation — never abort or continue
+  it on your own initiative. Same caution for detached HEAD: branch first,
+  commit after.
 - **Conflict markers never reach a commit.** Resolve them only in files your
   own task touches; foreign ones get flagged, not edited.
+- **Claim before editing, respect others' claims** — when the lease scripts
+  are present.
 - **The pre-flight is a snapshot, not a lease.** Re-check `status` right
   before committing; stage only your own files.
 - **Healthy state costs one line of report.** Don't narrate the commands.
 
 ## Tested
 
-`evals/evals.json` contains the scenarios used to validate the skill with
-sandboxed fixture repositories (origin ahead + foreign WIP file; uncommitted
-merge-conflict markers). In testing, agents with this skill installed
-rebased cleanly without clobbering the remote commit, committed only their
-own files, never let conflict markers reach history, and reported foreign
-WIP to the user — including agents that weren't explicitly told to use the
-skill (the description auto-triggers).
+`evals/evals.json` contains six fixture-repo scenarios used to validate the
+skill: origin ahead + foreign WIP file; uncommitted merge-conflict markers;
+interrupted rebase; an active lease held by another session; foreign WIP
+overlapping incoming commits; detached HEAD. In testing, agents with this
+skill installed rebased cleanly without clobbering the remote commit,
+committed only their own files, never let conflict markers reach history,
+and reported foreign WIP to the user — including agents that weren't
+explicitly told to use the skill (the description auto-triggers).
+`evals/trigger-evals.json` holds the should/shouldn't-trigger query set for
+tuning the skill description.
 
 ## License
 
